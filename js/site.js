@@ -30,9 +30,13 @@
       if (e.isIntersecting && v.dataset.loop && !v.src && !saving) { v.src = v.dataset.loop; v.addEventListener('playing', () => v.classList.add('on'), { once: true }); }
     }); set(); }, { threshold: .25 });
     loops.forEach(v => watch.observe(v));
-    if (film && innerWidth > 900 && !saving) addEventListener('load', () => setTimeout(() => {   // after the page itself has come
-      film.src = film.dataset.src;
+    // The sky: the still comes first; then the 1080p clip on a wide screen and a quick line, the light one on a
+    // narrower screen or a slower line, and no clip at all on a phone, on a very slow line or when data is being saved.
+    const line = navigator.connection || {}, slow = saving || /2g|3g/.test(line.effectiveType || '');
+    if (film && innerWidth > 900 && !slow) addEventListener('load', () => setTimeout(() => {   // after the page itself has come
+      film.src = innerWidth >= 1200 && !(line.downlink < 5) ? film.dataset.src : film.dataset.small || film.dataset.src;
       film.addEventListener('playing', () => film.classList.add('on'), { once: true });
+      film.addEventListener('error', () => film.classList.remove('on'), { once: true });   // the still stays
       watch.observe(film); set();
     }, 300));
     set();

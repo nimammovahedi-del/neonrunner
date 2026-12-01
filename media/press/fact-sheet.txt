@@ -1,0 +1,25 @@
+NEON NIGHTRUNNER
+Fact sheet, 30 November 2026
+
+What it is
+An arcade night racing game. Carry tonight's raid list across a neon city under curfew and get it on the air.
+
+Where it stands
+A private prototype, on Windows. Not public. No release date.
+
+What is in it now
+Six cars, each with its own handling: Pale Moth, Girder, Tick, Longshadow, Rampart, Waltz.
+Eleven routes: six district runs and five cross-city runs.
+Six districts: Lowgate, Highreach, Glasshollow, Corvel, Mirrin Crest, Brack Wharf.
+Three abilities: Boost, Overdrive vision, Grip lock.
+Three levels: Easy, Medium, Hard.
+A chase view and a view from the seat.
+
+Coming
+Drones with searchlights, unmarked cars when a run fails, ending scenes.
+
+Credits
+Made with Godot Engine. Music: Panda Beats.
+
+Use
+Personal, non-commercial use. Credit Neon Nightrunner.

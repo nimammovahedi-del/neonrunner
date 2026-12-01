@@ -196,3 +196,47 @@
   };
   all('.pick input').forEach(i => { i.addEventListener('change', () => show(i.value)); if (i.checked) show(i.value); });
 })();
+
+// Turntables: drag the picture or move the slider; the version changes and the angle stays. A sheet of 36 pictures is
+// fetched only when its card is near the screen. Nothing turns by itself.
+(() => {
+  // before and after: the line follows the slider that lies over the pictures
+  document.querySelectorAll('.cmp .both').forEach(b => {
+    const r = b.querySelector('input'), go = () => { b.style.setProperty('--p', r.value + '%'); r.setAttribute('aria-valuetext', `earlier picture ${r.value} percent, later picture ${100 - r.value} percent`); };
+    document.documentElement.classList.add('js5'); r.addEventListener('input', go); go();
+  });
+  // where you are on the page
+  const toc = [...document.querySelectorAll('.toc a')], secs = toc.map(a => document.querySelector(a.hash));
+  if (toc.length) { const here = () => { let k = 0; secs.forEach((s, i) => { if (s.getBoundingClientRect().top < innerHeight * .4) k = i; }); toc.forEach((a, i) => i === k ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')); }; addEventListener('scroll', here, { passive: true }); here(); }
+})();
+(() => {
+  const cards = [...document.querySelectorAll('.tt')];
+  if (!cards.length) return;
+  document.documentElement.classList.add('js5');
+  cards.forEach(card => {
+    const view = card.querySelector('.view'), img = view.querySelector('img'), sheet = view.querySelector('.sheet'), range = card.querySelector('[type=range]');
+    const gens = [...card.querySelectorAll('[type=radio]')], notes = [...card.querySelectorAll('[data-g]')], have = new Map();
+    const at = () => +range.value;
+    const draw = () => { const n = at(); sheet.style.backgroundPosition = `${n % 6 * 20}% ${Math.floor(n / 6) * 20}%`; range.setAttribute('aria-valuetext', `${n * 10} degrees`); };
+    const show = () => {
+      const g = gens.find(x => x.checked), url = g.dataset.sheet;
+      notes.forEach(n => { n.hidden = n.dataset.g !== g.value; });
+      if (!have.has(url)) have.set(url, new Promise((ok, no) => { const i = new Image(); i.onload = ok; i.onerror = no; i.src = url; }));
+      have.get(url).then(() => {   // the old picture stays until the new sheet is in
+        if (gens.find(x => x.checked) !== g) return;
+        sheet.style.backgroundImage = `url("${url}")`; sheet.hidden = false; draw();
+      }).catch(() => have.delete(url));
+    };
+    range.addEventListener('input', draw); gens.forEach(g => g.addEventListener('change', show));
+    let x0 = null, n0 = 0;
+    view.addEventListener('pointerdown', e => { x0 = e.clientX; n0 = at(); view.setPointerCapture(e.pointerId); view.classList.add('held'); e.preventDefault(); });
+    view.addEventListener('pointermove', e => { if (x0 === null) return; range.value = ((n0 - Math.round((e.clientX - x0) / view.clientWidth * 36)) % 36 + 36) % 36; draw(); });
+    ['pointerup', 'pointercancel'].forEach(t => view.addEventListener(t, () => { x0 = null; view.classList.remove('held'); }));
+    range.addEventListener('keydown', e => {   // past the end it goes round
+      const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!d) return;
+      e.preventDefault(); range.value = (at() + d + 36) % 36; draw();
+    });
+    draw();
+    if ('IntersectionObserver' in window) { const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.disconnect(); show(); } }), { rootMargin: '200px' }); io.observe(card); } else show();
+  });
+})();

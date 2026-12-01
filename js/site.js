@@ -3,6 +3,15 @@
   const less = matchMedia('(prefers-reduced-motion: reduce)');
   const $ = (s, r = document) => r.querySelector(s), all = (s, r = document) => [...r.querySelectorAll(s)];
   const saving = !!(navigator.connection && navigator.connection.saveData);
+  // Every clip comes in three sizes. Wide screen and quick line: the full one. Phone: the small one. Otherwise the middle one.
+  // A very slow line or data-saver: none, the still stays.
+  const line = navigator.connection || {}, slow = saving || /2g|3g/.test(line.effectiveType || ''), wide = innerWidth >= 1200 && !(line.downlink < 5);
+  const size = (v, mid) => wide && v.dataset.hd || innerWidth <= 620 && v.dataset.sm || mid;
+  const give = (v, mid) => {
+    v.src = size(v, mid);
+    v.addEventListener('playing', () => v.classList.add('on'), { once: true });
+    v.addEventListener('error', () => { if (v.src.endsWith(mid)) v.classList.remove('on'); else { v.src = mid; v.play().catch(() => {}); } });
+  };
   const move = !less.matches && 'IntersectionObserver' in window;
   less.addEventListener('change', () => location.reload());
   const when = (els, fn, margin = '9999px 0px -12% 0px') => {
@@ -17,28 +26,24 @@
     // One switch for everything that keeps moving: the sky, the rain, the loops.
     let running = true;
     const hero = $('.hero'), film = $('.hero video'), buttons = all('[data-pause]');
-    const loops = all('video[data-loop]'), seen = new WeakMap();
+    const loops = all('video[data-loop]'), seen = new WeakMap(), solo = !!$('.mwrap');
+    const best = () => loops.reduce((m, v) => (seen.get(v) || 0) > (m ? seen.get(m) : .25) ? v : m, null);
     const set = () => {
+      const one = solo && best();
       root.classList.toggle('run', running);
-      if (film && film.src) running && seen.get(film) !== false ? film.play().catch(() => {}) : film.pause();
-      loops.forEach(v => { if (v.src) running && seen.get(v) ? v.play().catch(() => {}) : v.pause(); });
+      if (film && film.src) running && seen.get(film) !== 0 ? film.play().catch(() => {}) : film.pause();
+      loops.forEach(v => {
+        const on = running && seen.get(v) > .25 && (!solo || v === one);   // on Missions, one at a time: the one most in view
+        if (on && !v.src && !slow) give(v, v.dataset.loop);
+        if (v.src) on ? v.play().catch(() => {}) : v.pause();
+      });
       buttons.forEach(b => { b.hidden = false; b.textContent = running ? 'Pause motion' : 'Play motion'; });
     };
     buttons.forEach(b => b.addEventListener('click', () => { running = !running; set(); }));
-    const watch = new IntersectionObserver(es => { es.forEach(e => {
-      const v = e.target; seen.set(v, e.isIntersecting);
-      if (e.isIntersecting && v.dataset.loop && !v.src && !saving) { v.src = v.dataset.loop; v.addEventListener('playing', () => v.classList.add('on'), { once: true }); }
-    }); set(); }, { threshold: .25 });
+    const watch = new IntersectionObserver(es => { es.forEach(e => seen.set(e.target, e.intersectionRatio)); set(); }, { threshold: [0, .26, .4, .55, .7, .85, 1] });
     loops.forEach(v => watch.observe(v));
-    // The sky: the still comes first; then the 1080p clip on a wide screen and a quick line, the light one on a
-    // narrower screen or a slower line, and no clip at all on a phone, on a very slow line or when data is being saved.
-    const line = navigator.connection || {}, slow = saving || /2g|3g/.test(line.effectiveType || '');
-    if (film && innerWidth > 900 && !slow) addEventListener('load', () => setTimeout(() => {   // after the page itself has come
-      film.src = innerWidth >= 1200 && !(line.downlink < 5) ? film.dataset.src : film.dataset.small || film.dataset.src;
-      film.addEventListener('playing', () => film.classList.add('on'), { once: true });
-      film.addEventListener('error', () => film.classList.remove('on'), { once: true });   // the still stays
-      watch.observe(film); set();
-    }, 300));
+    // The sky: the still comes first, the clip after the page itself has come, and no clip on a phone.
+    if (film && innerWidth > 900 && !slow) addEventListener('load', () => setTimeout(() => { give(film, film.dataset.src); watch.observe(film); set(); }, 300));
     set();
 
     // Things arrive as they come into view; what is already in view is left alone.
@@ -73,7 +78,7 @@
     // A car turns while it is pointed at or has the focus.
     all('video[data-spin]').forEach(v => {
       const card = v.closest('.card');
-      const go = () => { if (!v.src) v.src = v.dataset.spin; v.addEventListener('playing', () => v.classList.add('on'), { once: true }); v.play().catch(() => {}); };
+      const go = () => { if (slow) return; if (!v.src) give(v, v.dataset.spin); v.addEventListener('playing', () => v.classList.add('on'), { once: true }); v.play().catch(() => {}); };
       const stop = () => { v.pause(); v.classList.remove('on'); v.currentTime = 0; };
       card.addEventListener('mouseenter', go); card.addEventListener('mouseleave', stop);
       card.addEventListener('focusin', go); card.addEventListener('focusout', stop);
@@ -178,7 +183,8 @@
   if (dlg) {
     const vid = $('video', dlg);
     all('[data-trailer]').forEach(b => b.addEventListener('click', () => dlg.showModal()));
-    dlg.addEventListener('close', () => vid && vid.pause());
+    const hush = () => vid && vid.pause();   // however it is shut, the sound stops at once
+    dlg.addEventListener('cancel', hush); dlg.addEventListener('close', hush); dlg.addEventListener('submit', hush);
     dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
   }
 
